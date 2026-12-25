@@ -1,0 +1,8 @@
+{
+  "name": "Forge-iot Arduino controller ",
+  "description": "Forge is a iot app where you can connect to your Arduino/esp projects and control them wirelessly by sending commands through command panel \n\n\n",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

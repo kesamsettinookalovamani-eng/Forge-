@@ -1,0 +1,211 @@
+@import "tailwindcss";
+
+@theme {
+  --font-display: "Bricolage Grotesque", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  --color-ocean-50: #F0F9FF;
+  --color-ocean-100: #E0F2FE;
+  --color-ocean-200: #BAE6FD;
+  --color-ocean-500: #0EA5E9;
+  --color-ocean-600: #0284C7;
+  --color-ocean-700: #0369A1;
+  --color-teal-500: #14B8A6;
+  --color-teal-600: #0D9488;
+}
+
+@layer base {
+  html,
+  body {
+    font-family: var(--font-sans);
+    background-color: #F6F9FC;
+    color: #0F172A;
+    overflow-x: clip;
+  }
+
+  h1, h2, h3, h4 {
+    font-family: var(--font-display);
+    text-wrap: balance;
+  }
+
+  button, a, input, select, textarea {
+    outline-color: #0284C7;
+  }
+}
+
+.font-display {
+  font-family: var(--font-display);
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Rising water bubbles (compositor-only: transform + opacity) */
+@keyframes bubbleRise {
+  0% {
+    transform: translate3d(0, 18vh, 0) scale(0.7);
+    opacity: 0;
+  }
+  12% {
+    opacity: var(--bubble-opacity, 0.55);
+  }
+  50% {
+    transform: translate3d(var(--bubble-drift, 24px), -45vh, 0) scale(1);
+    opacity: var(--bubble-opacity, 0.55);
+  }
+  88% {
+    opacity: calc(var(--bubble-opacity, 0.55) * 0.8);
+  }
+  100% {
+    transform: translate3d(calc(var(--bubble-drift, 24px) * -0.5), -118vh, 0) scale(1.12);
+    opacity: 0;
+  }
+}
+
+.water-bubble {
+  position: absolute;
+  border-radius: 9999px;
+  background: radial-gradient(
+    circle at 30% 28%,
+    rgba(255, 255, 255, 0.92) 0%,
+    rgba(186, 230, 253, 0.42) 34%,
+    rgba(14, 165, 233, 0.16) 72%,
+    rgba(255, 255, 255, 0.55) 100%
+  );
+  box-shadow:
+    inset -4px -6px 12px rgba(2, 132, 199, 0.18),
+    inset 3px 4px 10px rgba(255, 255, 255, 0.85),
+    0 6px 20px rgba(2, 132, 199, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.72);
+  animation: bubbleRise var(--bubble-duration, 12s) linear infinite;
+  animation-delay: var(--bubble-delay, 0s);
+  will-change: transform, opacity;
+}
+
+/* Celebratory confetti / party popper burst for splash screen */
+@keyframes popperFloat {
+  0% {
+    transform: translate3d(0, 0, 0) scale(0.5) rotate(0deg);
+    opacity: 0;
+  }
+  20% {
+    opacity: 1;
+    transform: translate3d(calc(var(--px, 0px) * 0.45), calc(var(--py, -60px) * 0.6), 0) scale(1.15) rotate(var(--prot, 12deg));
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(var(--px, 0px), var(--py, -160px), 0) scale(0.85) rotate(calc(var(--prot, 12deg) * 2.4));
+  }
+}
+
+.popper-particle {
+  position: absolute;
+  animation: popperFloat var(--pdur, 2.2s) cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  animation-delay: var(--pdelay, 0s);
+  will-change: transform, opacity;
+}
+
+@keyframes floatGentle {
+  0%, 100% {
+    transform: translate3d(0, 0, 0);
+  }
+  50% {
+    transform: translate3d(0, -8px, 0);
+  }
+}
+
+.animate-float-gentle {
+  animation: floatGentle 4.2s ease-in-out infinite;
+  will-change: transform;
+}
+
+@keyframes popIn {
+  0% {
+    transform: translate3d(0, 14px, 0) scale(0.96);
+    opacity: 0;
+  }
+  100% {
+    transform: translate3d(0, 0, 0) scale(1);
+    opacity: 1;
+  }
+}
+
+.animate-pop-in {
+  animation: popIn 0.28s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@keyframes shimmerWave {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(100%);
+  }
+}
+
+.animate-shimmer {
+  position: relative;
+  overflow: hidden;
+}
+
+.animate-shimmer::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.55), transparent);
+  animation: shimmerWave 1.6s ease-in-out infinite;
+}
+
+@keyframes splashScale {
+  0% {
+    transform: scale(0.6) rotate(-10deg);
+    opacity: 0;
+  }
+  45% {
+    transform: scale(1.12) rotate(6deg);
+    opacity: 1;
+  }
+  70% {
+    transform: scale(0.97) rotate(-3deg);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1) rotate(0deg);
+    opacity: 1;
+  }
+}
+
+.animate-splash-popper {
+  animation: splashScale 0.85s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@keyframes oceanPan {
+  0% {
+    transform: scale(1.06) translate3d(-1.2%, -0.8%, 0);
+  }
+  50% {
+    transform: scale(1.13) translate3d(1.4%, 1%, 0);
+  }
+  100% {
+    transform: scale(1.06) translate3d(-1.2%, -0.8%, 0);
+  }
+}
+
+.animate-ocean-pan {
+  animation: oceanPan 28s ease-in-out infinite;
+  will-change: transform;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .water-bubble,
+  .popper-particle,
+  .animate-float-gentle,
+  .animate-pop-in,
+  .animate-shimmer::after,
+  .animate-splash-popper,
+  .animate-ocean-pan {
+    animation: none !important;
+  }
+}
