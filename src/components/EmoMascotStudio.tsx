@@ -11,10 +11,10 @@ interface EmoMascotStudioProps {
 }
 
 const STARTERS = [
-  'Help me map button commands for an Arduino HC-05 robot car',
-  'Give me a wiring tip for connecting ESP32 to relays over Wi-Fi',
-  'Outline a 6-slide presentation about our STEM robotics project',
-  'Help me write a birthday song prompt for Customisation',
+  'Who is your creator?',
+  'Explain how black holes work simply',
+  'Write a quick Python script to sort a list',
+  'Help me map button commands for a Bluetooth robot car',
 ];
 
 const EXPRESSIONS: Array<{ id: EmoExpression; label: string }> = [
@@ -66,12 +66,12 @@ export function EmoMascotStudio({
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h2 className="font-display text-2xl sm:text-3xl font-bold text-white drop-shadow-[0_2px_10px_rgba(0,0,0,0.45)]">
+        <div className="inline-block rounded-2xl bg-black/32 backdrop-blur-sm border border-white/15 px-5 py-3.5 shadow-md">
+          <h2 className="font-display text-2xl sm:text-3xl font-bold text-white drop-shadow-[0_2px_10px_rgba(0,0,0,0.5)]">
             Meet Emo
           </h2>
-          <p className="mt-1 text-sm text-sky-50/90 drop-shadow-[0_1px_6px_rgba(0,0,0,0.4)]">
-            Move your cursor near Emo—its glowing blue robot eyes follow you, blink, and react live as you create.
+          <p className="mt-1 text-sm text-white/95 drop-shadow-[0_1px_6px_rgba(0,0,0,0.45)]">
+            Ask Emo anything — science, math, coding, writing, everyday questions, or IoT builds.
           </p>
         </div>
       </div>
@@ -90,7 +90,7 @@ export function EmoMascotStudio({
               />
             </div>
             <h3 className="mt-2 font-display text-xl font-bold text-[#0F172A]">Emo</h3>
-            <p className="mt-0.5 text-xs text-[#0284C7] font-medium">{activeLabel}</p>
+            <p className="mt-0.5 text-xs accent-text font-medium">{activeLabel}</p>
             <p className="mt-2 text-[11px] text-[#475569] leading-relaxed">
               Click Emo or pick an expression below—its glowing blue robot eyes follow you, blink, and react live.
             </p>
@@ -103,7 +103,7 @@ export function EmoMascotStudio({
                   <button
                     type="button"
                     onClick={() => setSelectedExpr(null)}
-                    className="text-[11px] font-medium text-[#0284C7] hover:underline cursor-pointer"
+                    className="text-[11px] font-medium accent-text hover:underline cursor-pointer"
                   >
                     Auto mood
                   </button>
@@ -119,8 +119,8 @@ export function EmoMascotStudio({
                       onClick={() => setSelectedExpr(item.id)}
                       className={`px-2 py-1.5 rounded-lg text-[11px] font-medium transition-colors cursor-pointer truncate ${
                         isActive
-                          ? 'bg-[#0284C7] text-white shadow-xs'
-                          : 'bg-[#F1F5F9] text-[#334155] hover:bg-[#E0F2FE] hover:text-[#0369A1]'
+                          ? 'accent-bg text-white shadow-xs'
+                          : 'bg-[#F1F5F9] text-[#334155] hover:bg-[#E2E8F0]'
                       }`}
                     >
                       {item.label}
@@ -163,7 +163,7 @@ export function EmoMascotStudio({
                 <div
                   className={`max-w-[78%] rounded-2xl px-4 py-3 text-sm leading-relaxed whitespace-pre-wrap ${
                     m.role === 'user'
-                      ? 'bg-[#0284C7] text-white'
+                      ? 'accent-bg-static text-white'
                       : 'bg-[#F1F5F9] text-[#0F172A]'
                   }`}
                 >
@@ -176,7 +176,7 @@ export function EmoMascotStudio({
               <div className="flex items-center gap-2.5 text-xs text-[#475569]">
                 <EmoFace mood="thinking" size="xs" interactive={false} />
                 <span className="inline-flex items-center gap-1.5 bg-[#F1F5F9] px-3.5 py-2.5 rounded-2xl">
-                  <Loader2 className="w-3.5 h-3.5 animate-spin text-[#0284C7]" />
+                  <Loader2 className="w-3.5 h-3.5 animate-spin accent-text" />
                   Emo is thinking…
                 </span>
               </div>
@@ -192,13 +192,13 @@ export function EmoMascotStudio({
               type="text"
               value={input}
               onChange={(e) => setInput(e.target.value)}
-              placeholder="Message Emo about anything you want to forge…"
-              className="flex-1 rounded-xl border border-[#CBD5E1] bg-white px-4 py-2.5 text-sm text-[#0F172A] focus:border-[#0284C7] focus:outline-none"
+              placeholder="Ask Emo anything — science, math, coding, IoT, or ideas…"
+              className="flex-1 rounded-xl border border-[#CBD5E1] bg-white px-4 py-2.5 text-sm text-[#0F172A] accent-focus focus:outline-none"
             />
             <button
               type="submit"
               disabled={loading || !input.trim()}
-              className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-[#0284C7] text-white text-sm font-medium hover:bg-[#0369A1] disabled:opacity-60 transition-colors cursor-pointer shrink-0"
+              className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl accent-bg text-white text-sm font-medium disabled:opacity-60 transition-colors cursor-pointer shrink-0"
             >
               <Send className="w-4 h-4" />
               Send

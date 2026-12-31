@@ -24,20 +24,36 @@ export function isBluetoothSupported(): boolean {
   return typeof navigator !== 'undefined' && 'bluetooth' in navigator;
 }
 
-// Well-known BLE UART services (HM-10 / AT-09 and Nordic UART for ESP32 BLE)
-export const BLE_UART_SERVICES = [
-  0xffe0, // HM-10 / HC-08 / AT-09 BLE modules
-  '6e400001-b5a3-f393-e0a9-e50e24dcca9e', // Nordic UART Service (ESP32 BLE)
+// Well-known BLE UART services (HM-10, AT-09, JDY-23/10, BT05, ESP32 Nordic UART, Microchip, DFRobot Bluno)
+export const BLE_UART_SERVICES: (number | string)[] = [
+  0xffe0, // HM-10 / HC-08 / AT-09 / BT05 / JDY-10
+  0xfff0, // Common BLE serial / JDY-23 / generic IoT modules
+  0xffe5, // Alternate HM-10 / dual-mode write service
+  '6e400001-b5a3-f393-e0a9-e50e24dcca9e', // Nordic UART Service (ESP32 / nRF52 / MicroPython)
+  '49535343-fe7d-4ae5-8fa9-9fafd205e455', // Microchip Transparent UART (RN4870 / IS1870)
+  '0000dfb0-0000-1000-8000-00805f9b34fb', // DFRobot Bluno
+  0x1800,
+  0x180a,
 ];
 
-const BLE_TX_CHARS = [
+const BLE_TX_CHARS: (number | string)[] = [
   0xffe1,
+  0xffe2,
+  0xffe9,
+  0xfff2,
+  0xfff1,
   '6e400002-b5a3-f393-e0a9-e50e24dcca9e',
+  '49535343-8841-43f4-a8d4-ecbe34729bb3',
+  '0000dfb1-0000-1000-8000-00805f9b34fb',
 ];
 
-const BLE_RX_CHARS = [
+const BLE_RX_CHARS: (number | string)[] = [
   0xffe1,
+  0xfff1,
+  0xfff4,
   '6e400003-b5a3-f393-e0a9-e50e24dcca9e',
+  '49535343-1e4d-4bd9-ba61-23c647249616',
+  '0000dfb1-0000-1000-8000-00805f9b34fb',
 ];
 
 interface MinimalSerialPort {
@@ -48,6 +64,14 @@ interface MinimalSerialPort {
 }
 
 interface MinimalBleCharacteristic {
+  uuid?: string;
+  properties?: {
+    write?: boolean;
+    writeWithoutResponse?: boolean;
+    notify?: boolean;
+    indicate?: boolean;
+  };
+  writeValueWithResponse?: (v: BufferSource) => Promise<void>;
   writeValueWithoutResponse?: (v: BufferSource) => Promise<void>;
   writeValue?: (v: BufferSource) => Promise<void>;
   startNotifications?: () => Promise<MinimalBleCharacteristic>;
@@ -55,14 +79,19 @@ interface MinimalBleCharacteristic {
   value?: DataView;
 }
 
+interface MinimalBleService {
+  getCharacteristic: (id: number | string) => Promise<MinimalBleCharacteristic>;
+  getCharacteristics?: () => Promise<MinimalBleCharacteristic[]>;
+}
+
 interface MinimalBleDevice {
   name?: string;
+  id?: string;
   gatt?: {
     connected: boolean;
     connect: () => Promise<{
-      getPrimaryService: (id: number | string) => Promise<{
-        getCharacteristic: (id: number | string) => Promise<MinimalBleCharacteristic>;
-      }>;
+      getPrimaryService: (id: number | string) => Promise<MinimalBleService>;
+      getPrimaryServices?: () => Promise<MinimalBleService[]>;
     }>;
     disconnect: () => void;
   };
@@ -85,7 +114,7 @@ export async function connectSerial(
   onClose: () => void
 ): Promise<HardwareHandle> {
   if (!isSerialSupported()) {
-    throw new Error('Web Serial is supported in Chrome or Edge on desktop. You can also try Test Mode.');
+    throw new Error('Web Serial is supported in Chrome or Edge on desktop.');
   }
   const serial = (navigator as unknown as { serial: { requestPort: () => Promise<MinimalSerialPort> } }).serial;
   const port = await serial.requestPort();
@@ -96,7 +125,6 @@ export async function connectSerial(
   let closed = false;
   let reader: ReadableStreamDefaultReader<Uint8Array> | null = null;
 
-  // Read loop for incoming responses from Arduino / HC-05
   if (port.readable) {
     reader = port.readable.getReader();
     (async () => {
@@ -161,15 +189,19 @@ export async function connectSerial(
 }
 
 /**
- * Connects over Web Bluetooth API (HM-10, AT-09, ESP32 BLE UART modules).
+ * Connects over Web Bluetooth API with broad auto-discovery for HM-10, AT-09, JDY, BT05,
+ * ESP32 Nordic UART, Microchip UART, DFRobot Bluno, and custom BLE UART services.
  */
 export async function connectBleUart(
   onReceive: (text: string) => void,
   onClose: () => void
 ): Promise<HardwareHandle> {
   if (!isBluetoothSupported()) {
-    throw new Error('Web Bluetooth requires Chrome/Edge over HTTPS. For classic HC-05, pick "HC-05 / Serial".');
+    const err = new Error('Web Bluetooth is not supported in this browser.');
+    err.name = 'NotSupportedError';
+    throw err;
   }
+
   const bt = (
     navigator as unknown as {
       bluetooth: {
@@ -187,43 +219,102 @@ export async function connectBleUart(
   });
 
   if (!device.gatt) {
-    throw new Error('Selected Bluetooth device does not support GATT UART.');
+    const err = new Error('Selected Bluetooth device does not support GATT UART.');
+    err.name = 'NotSupportedError';
+    throw err;
   }
 
-  device.addEventListener?.('gattserverdisconnected', () => onClose());
-  const server = await device.gatt.connect();
+  let closedByUser = false;
+  device.addEventListener?.('gattserverdisconnected', () => {
+    if (!closedByUser) onClose();
+  });
+
+  // Connect (with 1 automatic retry if transient GATT drop happens)
+  let server;
+  try {
+    server = await device.gatt.connect();
+  } catch {
+    await new Promise((r) => window.setTimeout(r, 250));
+    server = await device.gatt.connect();
+  }
 
   let txChar: MinimalBleCharacteristic | null = null;
   let rxChar: MinimalBleCharacteristic | null = null;
 
+  // Pass 1: Look up known UART service/characteristic UUIDs
   for (const svcId of BLE_UART_SERVICES) {
     try {
       const svc = await server.getPrimaryService(svcId);
-      for (const txId of BLE_TX_CHARS) {
-        try {
-          txChar = await svc.getCharacteristic(txId);
-          break;
-        } catch {
-          // try next characteristic
+      if (!txChar) {
+        for (const txId of BLE_TX_CHARS) {
+          try {
+            const c = await svc.getCharacteristic(txId);
+            if (!c.properties || c.properties.write || c.properties.writeWithoutResponse) {
+              txChar = c;
+              break;
+            }
+          } catch {
+            // try next characteristic
+          }
         }
       }
-      for (const rxId of BLE_RX_CHARS) {
-        try {
-          rxChar = await svc.getCharacteristic(rxId);
-          break;
-        } catch {
-          // try next characteristic
+      if (!rxChar) {
+        for (const rxId of BLE_RX_CHARS) {
+          try {
+            const c = await svc.getCharacteristic(rxId);
+            if (!c.properties || c.properties.notify || c.properties.indicate) {
+              rxChar = c;
+              break;
+            }
+          } catch {
+            // try next characteristic
+          }
         }
       }
-      if (txChar) break;
+      if (txChar && rxChar) break;
     } catch {
       // try next service
     }
   }
 
+  // Pass 2: Fallback auto-discovery across all permitted services on custom BLE modules
+  if (!txChar && server.getPrimaryServices) {
+    try {
+      const services = await server.getPrimaryServices();
+      for (const svc of services) {
+        if (!svc.getCharacteristics) continue;
+        try {
+          const chars = await svc.getCharacteristics();
+          for (const c of chars) {
+            if (!txChar && (c.properties?.write || c.properties?.writeWithoutResponse)) {
+              txChar = c;
+            }
+            if (!rxChar && (c.properties?.notify || c.properties?.indicate)) {
+              rxChar = c;
+            }
+          }
+          if (txChar && rxChar) break;
+        } catch {
+          // skip unreadable service
+        }
+      }
+    } catch {
+      // ignore if enumeration blocked
+    }
+  }
+
   if (!txChar) {
-    device.gatt.disconnect();
-    throw new Error('No UART write characteristic found on this BLE device (expected HM-10 FFE0 or Nordic UART).');
+    closedByUser = true;
+    try {
+      device.gatt.disconnect();
+    } catch {
+      // ignore
+    }
+    const err = new Error(
+      'Connected, but no writable UART characteristic was found on this module. Make sure it is a BLE UART device (HM-10, AT-09, JDY-23, or ESP32 BLE UART).'
+    );
+    err.name = 'NotSupportedError';
+    throw err;
   }
 
   const decoder = new TextDecoder();
@@ -240,26 +331,35 @@ export async function connectBleUart(
         }
       });
     } catch {
-      // notifications optional
+      // RX notifications optional — TX still works
     }
   }
 
   return {
     mode: 'bt-ble',
-    label: device.name || 'BLE Module',
+    label: device.name || 'Bluetooth Module',
     async send(rawMessage: string, ending: LineEnding) {
+      if (!device.gatt?.connected) {
+        throw new Error('Bluetooth device is disconnected.');
+      }
       const bytes = encoder.encode(formatOutgoing(rawMessage, ending));
       // Chunk to 20 bytes for classic BLE MTU compatibility
       for (let i = 0; i < bytes.length; i += 20) {
         const chunk = bytes.slice(i, i + 20);
-        if (txChar?.writeValueWithoutResponse) {
+        // Check actual characteristic properties before choosing write method
+        if (txChar?.properties?.writeWithoutResponse && txChar.writeValueWithoutResponse) {
           await txChar.writeValueWithoutResponse(chunk);
+        } else if (txChar?.properties?.write && txChar.writeValueWithResponse) {
+          await txChar.writeValueWithResponse(chunk);
         } else if (txChar?.writeValue) {
           await txChar.writeValue(chunk);
+        } else if (txChar?.writeValueWithoutResponse) {
+          await txChar.writeValueWithoutResponse(chunk);
         }
       }
     },
     async disconnect() {
+      closedByUser = true;
       try {
         device.gatt?.disconnect();
       } catch {

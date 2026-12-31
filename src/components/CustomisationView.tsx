@@ -1,10 +1,25 @@
 import { useState } from 'react';
-import { Check, Copy, ExternalLink, Loader2, Mail, Send } from 'lucide-react';
+import {
+  Box,
+  Check,
+  Code2,
+  Copy,
+  Cpu,
+  ExternalLink,
+  Library,
+  Loader2,
+  Mail,
+  Music,
+  Send,
+  Wrench,
+} from 'lucide-react';
 import {
   ASSETS,
-  CUSTOM_PLANS,
+  CUSTOM_SERVICES,
   CUSTOM_SERVICE_OPTIONS,
+  FREE_IOT_OFFERINGS,
   OWNER_EMAIL,
+  STUDIO_BRAND,
   buildMailtoHref,
 } from '../lib/assets';
 import type { AuthUser, CustomRequestRecord } from '../types/forge';
@@ -17,6 +32,15 @@ interface CustomisationViewProps {
   savedRequests: CustomRequestRecord[];
 }
 
+const SERVICE_ICONS: Record<string, typeof Box> = {
+  stl: Box,
+  circuits: Cpu,
+  firmware: Code2,
+  libraries: Library,
+  media: Music,
+  bundle: Wrench,
+};
+
 export function CustomisationView({
   channelId,
   authToken,
@@ -24,11 +48,11 @@ export function CustomisationView({
   onRequestSubmitted,
   savedRequests,
 }: CustomisationViewProps) {
-  const [selectedPlanId, setSelectedPlanId] = useState<'starter' | 'creator' | 'studio'>('creator');
+  const [selectedServiceId, setSelectedServiceId] = useState<string>(CUSTOM_SERVICES[0].id);
   const [serviceType, setServiceType] = useState(CUSTOM_SERVICE_OPTIONS[0]);
   const [title, setTitle] = useState('');
   const [brief, setBrief] = useState('');
-  const [timeline, setTimeline] = useState('Within 5 days');
+  const [timeline, setTimeline] = useState('Flexible');
   const [contactEmail, setContactEmail] = useState(currentUser?.email || '');
   const [contactPhone, setContactPhone] = useState(currentUser?.phone || '');
   const [submitting, setSubmitting] = useState(false);
@@ -36,10 +60,10 @@ export function CustomisationView({
   const [successMsg, setSuccessMsg] = useState('');
   const [copiedEmail, setCopiedEmail] = useState(false);
 
-  const selectedPlan = CUSTOM_PLANS.find((p) => p.id === selectedPlanId) || CUSTOM_PLANS[1];
+  const selectedService =
+    CUSTOM_SERVICES.find((s) => s.id === selectedServiceId) || CUSTOM_SERVICES[0];
 
   const mailtoUrl = buildMailtoHref({
-    planName: selectedPlan.name,
     serviceType,
     title,
     brief,
@@ -47,6 +71,14 @@ export function CustomisationView({
     contactEmail: contactEmail || currentUser?.email || '',
     contactPhone: contactPhone || currentUser?.phone || '',
   });
+
+  const handleSelectServiceCard = (id: string) => {
+    setSelectedServiceId(id);
+    const match = CUSTOM_SERVICES.find((s) => s.id === id);
+    if (match) {
+      setServiceType(match.serviceOption);
+    }
+  };
 
   const handleCopyOwnerEmail = async () => {
     try {
@@ -71,7 +103,7 @@ export function CustomisationView({
         method: 'POST',
         headers,
         body: JSON.stringify({
-          planId: selectedPlanId,
+          planId: serviceType.toLowerCase().includes('free') ? 'free' : 'custom',
           serviceType,
           title: title.trim(),
           brief: brief.trim(),
@@ -85,7 +117,7 @@ export function CustomisationView({
       if (!res.ok) throw new Error(data.error || 'Could not save request.');
       onRequestSubmitted(data.request);
       setSuccessMsg(
-        `Request logged under ${selectedPlan.name}. Click "Email ${OWNER_EMAIL}" below to send your full brief directly.`
+        `Request saved for "${serviceType}". Click "Open email draft" below to send your full brief directly to ${OWNER_EMAIL}.`
       );
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to submit request.');
@@ -96,22 +128,32 @@ export function CustomisationView({
 
   return (
     <div className="space-y-8">
-      {/* Editorial Hero Split */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
-        <div className="lg:col-span-7 bg-white border border-[#E2E8F0] rounded-2xl p-6 sm:p-8 flex flex-col justify-between">
+        <div className="lg:col-span-7 bg-white/95 backdrop-blur-md border border-white/70 rounded-3xl p-6 sm:p-8 flex flex-col justify-between shadow-lg">
           <div>
-            <p className="text-xs font-semibold text-[#0284C7]">Customisation Studio</p>
+            <p className="text-xs font-semibold accent-text">
+              No Paid Plans · Custom Services by {STUDIO_BRAND}
+            </p>
             <h2 className="mt-2 font-display text-3xl sm:text-4xl font-bold text-[#0F172A] leading-tight">
-              Custom songs, music videos, and bespoke builds made for you.
+              Forge is free — custom work depends only on the service you need.
             </h2>
             <p className="mt-3 text-sm text-[#475569] leading-relaxed max-w-xl">
-              Choose a plan below, share your vision, and contact our direct production inbox for tailored songs, lyric videos, presentations, and creative bundles.
+              There are no paid plans or subscriptions in Forge. Simply email Akash for what your project needs — including 3D STL files, circuit connections, Arduino/ESP firmware, libraries, code files, custom images, or songs.
             </p>
+
+            <div className="mt-5 grid grid-cols-2 sm:grid-cols-3 gap-x-4 gap-y-2 text-xs text-[#334155]">
+              {FREE_IOT_OFFERINGS.map((item) => (
+                <div key={item.id} className="flex items-center gap-1.5">
+                  <Check className="w-3.5 h-3.5 accent-text shrink-0" />
+                  <span className="font-medium truncate">{item.title}</span>
+                </div>
+              ))}
+            </div>
           </div>
 
-          <div className="mt-6 pt-5 border-t border-[#F1F5F9] flex flex-wrap items-center justify-between gap-3">
+          <div className="mt-6 pt-5 border-t border-[#E2E8F0] flex flex-wrap items-center justify-between gap-3">
             <div className="min-w-0">
-              <p className="text-xs text-[#64748B]">Direct custom orders inbox</p>
+              <p className="text-xs text-[#64748B]">Direct email inbox ({STUDIO_BRAND})</p>
               <p className="text-sm font-semibold text-[#0F172A] font-mono break-all">
                 {OWNER_EMAIL}
               </p>
@@ -124,7 +166,7 @@ export function CustomisationView({
               >
                 {copiedEmail ? (
                   <>
-                    <Check className="w-3.5 h-3.5 text-[#0D9488]" /> Copied
+                    <Check className="w-3.5 h-3.5 accent-text" /> Copied
                   </>
                 ) : (
                   <>
@@ -134,92 +176,116 @@ export function CustomisationView({
               </button>
               <a
                 href={mailtoUrl}
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#0284C7] text-white text-xs font-semibold hover:bg-[#0369A1] transition-colors whitespace-nowrap"
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl accent-bg text-white text-xs font-semibold transition-colors whitespace-nowrap"
               >
                 <Mail className="w-3.5 h-3.5" />
-                Email directly
+                Email Akash
               </a>
             </div>
           </div>
         </div>
 
-        <div className="lg:col-span-5 rounded-2xl overflow-hidden border border-[#E2E8F0] bg-[#E2E8F0] min-h-[240px]">
+        <div className="lg:col-span-5 rounded-3xl overflow-hidden border border-white/40 bg-[#0F172A] min-h-[240px] shadow-lg">
           <img
             src={ASSETS.customMusic}
-            alt="Minimalist audio production studio with synthesizer and headphones"
+            alt="Forge IoT customisation, 3D STL files, firmware and audio studio by Akash Solutions"
             className="w-full h-full object-cover"
             referrerPolicy="no-referrer"
           />
         </div>
       </div>
 
-      {/* Plans Grid */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
-        {CUSTOM_PLANS.map((plan) => {
-          const active = selectedPlanId === plan.id;
-          return (
-            <button
-              key={plan.id}
-              type="button"
-              onClick={() => setSelectedPlanId(plan.id)}
-              className={`text-left rounded-2xl p-6 border transition-all flex flex-col justify-between cursor-pointer ${
-                active
-                  ? 'bg-[#F0F9FF] border-[#0284C7] shadow-sm'
-                  : 'bg-white border-[#E2E8F0] hover:border-[#BAE6FD]'
-              }`}
-            >
-              <div>
-                <p className="text-xs text-[#64748B]">{plan.audience}</p>
-                <h3 className="mt-1 font-display text-xl font-bold text-[#0F172A]">
-                  {plan.name}
-                </h3>
-                <p className="mt-2 font-display text-2xl font-bold text-[#0284C7] tabular-nums">
-                  {plan.priceLabel}
-                </p>
-                <p className="mt-1 text-xs text-[#475569]">
-                  {plan.turnaround} · {plan.revisions}
-                </p>
+      <div className="space-y-3">
+        <div className="flex flex-wrap items-end justify-between gap-2">
+          <div>
+            <h3 className="font-display text-xl font-bold text-white drop-shadow-[0_2px_8px_rgba(0,0,0,0.45)]">
+              Choose the service you need
+            </h3>
+            <p className="text-xs text-white/85 drop-shadow-[0_1px_6px_rgba(0,0,0,0.45)]">
+              No monthly tiers — every request is handled and scoped individually based on the exact service requested.
+            </p>
+          </div>
+        </div>
 
-                <ul className="mt-5 space-y-2 text-xs text-[#334155]">
-                  {plan.deliverables.map((d, i) => (
-                    <li key={i} className="flex items-start gap-2">
-                      <Check className="w-3.5 h-3.5 text-[#0D9488] shrink-0 mt-0.5" />
-                      <span>{d}</span>
-                    </li>
-                  ))}
-                </ul>
-              </div>
+        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+          {CUSTOM_SERVICES.map((service) => {
+            const active = selectedServiceId === service.id;
+            const Icon = SERVICE_ICONS[service.id] ?? Box;
+            return (
+              <button
+                key={service.id}
+                type="button"
+                onClick={() => handleSelectServiceCard(service.id)}
+                className={`text-left rounded-2xl p-6 border transition-all flex flex-col justify-between cursor-pointer ${
+                  active
+                    ? 'accent-soft-bg accent-border shadow-md'
+                    : 'bg-white/95 border-[#E2E8F0] hover:border-[#94A3B8]'
+                }`}
+              >
+                <div>
+                  <div className="flex items-center justify-between gap-3">
+                    <div className="w-10 h-10 rounded-xl bg-white border border-[#E2E8F0] accent-text flex items-center justify-center shrink-0">
+                      <Icon className="w-5 h-5" />
+                    </div>
+                    <span className="text-[11px] font-semibold text-[#64748B]">
+                      {service.category}
+                    </span>
+                  </div>
 
-              <div className="mt-6 pt-3 border-t border-[#E2E8F0]/80 text-xs font-semibold text-[#0284C7]">
-                {active ? 'Selected plan' : 'Choose this plan'}
-              </div>
-            </button>
-          );
-        })}
+                  <h4 className="mt-4 font-display text-lg font-bold text-[#0F172A]">
+                    {service.title}
+                  </h4>
+                  <p className="mt-1.5 text-xs text-[#475569] leading-relaxed">
+                    {service.desc}
+                  </p>
+
+                  <ul className="mt-4 space-y-2 text-xs text-[#334155]">
+                    {service.deliverables.map((d, i) => (
+                      <li key={i} className="flex items-start gap-2">
+                        <Check className="w-3.5 h-3.5 accent-text shrink-0 mt-0.5" />
+                        <span>{d}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+
+                <div className="mt-5 pt-3 border-t border-[#CBD5E1]/60 flex items-center justify-between text-xs font-semibold accent-text">
+                  <span>{active ? 'Selected service' : 'Request this service'}</span>
+                  <span className="text-[11px] font-normal text-[#64748B]">
+                    Quoted by scope
+                  </span>
+                </div>
+              </button>
+            );
+          })}
+        </div>
       </div>
 
-      {/* Custom Order Request Form */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         <form
           onSubmit={handleSubmit}
-          className="lg:col-span-7 bg-white border border-[#E2E8F0] rounded-2xl p-6 space-y-4"
+          className="lg:col-span-7 bg-white/95 border border-[#E2E8F0] rounded-2xl p-6 space-y-4 shadow-sm"
         >
           <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-[#F1F5F9]">
             <h3 className="font-display text-lg font-semibold text-[#0F172A]">
-              Prepare your brief ({selectedPlan.name})
+              Request: {selectedService.title}
             </h3>
-            <span className="text-xs text-[#64748B]">{selectedPlan.priceLabel}</span>
+            <span className="text-xs text-[#64748B]">No paid plan required</span>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label className="block text-xs font-medium text-[#475569] mb-1.5">
-                What do you need?
+              <label
+                htmlFor="service-type-select"
+                className="block text-xs font-medium text-[#475569] mb-1.5"
+              >
+                What service do you need?
               </label>
               <select
+                id="service-type-select"
                 value={serviceType}
                 onChange={(e) => setServiceType(e.target.value)}
-                className="w-full rounded-xl border border-[#CBD5E1] px-3 py-2.5 text-sm bg-white focus:border-[#0284C7] focus:outline-none"
+                className="w-full rounded-xl border border-[#CBD5E1] px-3 py-2.5 text-sm bg-white accent-focus focus:outline-none"
               >
                 {CUSTOM_SERVICE_OPTIONS.map((opt) => (
                   <option key={opt} value={opt}>
@@ -229,71 +295,91 @@ export function CustomisationView({
               </select>
             </div>
             <div>
-              <label className="block text-xs font-medium text-[#475569] mb-1.5">
+              <label
+                htmlFor="service-timeline-input"
+                className="block text-xs font-medium text-[#475569] mb-1.5"
+              >
                 Target timeline
               </label>
               <input
+                id="service-timeline-input"
                 type="text"
                 value={timeline}
                 onChange={(e) => setTimeline(e.target.value)}
                 placeholder="e.g., Within 3 days"
-                className="w-full rounded-xl border border-[#CBD5E1] px-3 py-2.5 text-sm focus:border-[#0284C7] focus:outline-none"
+                className="w-full rounded-xl border border-[#CBD5E1] px-3 py-2.5 text-sm accent-focus focus:outline-none"
               />
             </div>
           </div>
 
           <div>
-            <label className="block text-xs font-medium text-[#475569] mb-1.5">
+            <label
+              htmlFor="service-title-input"
+              className="block text-xs font-medium text-[#475569] mb-1.5"
+            >
               Project title
             </label>
             <input
+              id="service-title-input"
               type="text"
               required
               value={title}
               onChange={(e) => setTitle(e.target.value)}
-              placeholder="e.g., Birthday Anthem & Lyric Video for Priya"
-              className="w-full rounded-xl border border-[#CBD5E1] px-3 py-2.5 text-sm focus:border-[#0284C7] focus:outline-none"
+              placeholder="e.g., ESP32 Rover Chassis STL & BLE Firmware"
+              className="w-full rounded-xl border border-[#CBD5E1] px-3 py-2.5 text-sm accent-focus focus:outline-none"
             />
           </div>
 
           <div>
-            <label className="block text-xs font-medium text-[#475569] mb-1.5">
-              Brief (style, lyrics mood, references, duration)
+            <label
+              htmlFor="service-brief-input"
+              className="block text-xs font-medium text-[#475569] mb-1.5"
+            >
+              Brief (STL dimensions, circuit connections, firmware, libraries, code files, images, songs)
             </label>
             <textarea
+              id="service-brief-input"
               rows={4}
               required
               value={brief}
               onChange={(e) => setBrief(e.target.value)}
-              placeholder="Share the occasion, musical genre, language, names to include, or video vibe…"
-              className="w-full rounded-xl border border-[#CBD5E1] p-3 text-sm focus:border-[#0284C7] focus:outline-none resize-none"
+              placeholder="Tell Akash your board (Arduino / HM-10 / HC-05 / ESP32), STL part sizes, pins, or files you need…"
+              className="w-full rounded-xl border border-[#CBD5E1] p-3 text-sm accent-focus focus:outline-none resize-none"
             />
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label className="block text-xs font-medium text-[#475569] mb-1.5">
+              <label
+                htmlFor="service-email-input"
+                className="block text-xs font-medium text-[#475569] mb-1.5"
+              >
                 Your email
               </label>
               <input
+                id="service-email-input"
                 type="email"
                 required
                 value={contactEmail}
                 onChange={(e) => setContactEmail(e.target.value)}
                 placeholder="you@example.com"
-                className="w-full rounded-xl border border-[#CBD5E1] px-3 py-2.5 text-sm focus:border-[#0284C7] focus:outline-none"
+                className="w-full rounded-xl border border-[#CBD5E1] px-3 py-2.5 text-sm accent-focus focus:outline-none"
               />
             </div>
             <div>
-              <label className="block text-xs font-medium text-[#475569] mb-1.5">
+              <label
+                htmlFor="service-phone-input"
+                className="block text-xs font-medium text-[#475569] mb-1.5"
+              >
                 Your phone (optional)
               </label>
               <input
+                id="service-phone-input"
                 type="tel"
                 value={contactPhone}
                 onChange={(e) => setContactPhone(e.target.value)}
                 placeholder="+91 98765 43210"
-                className="w-full rounded-xl border border-[#CBD5E1] px-3 py-2.5 text-sm focus:border-[#0284C7] focus:outline-none"
+                className="w-full rounded-xl border border-[#CBD5E1] px-3 py-2.5 text-sm accent-focus focus:outline-none"
               />
             </div>
           </div>
@@ -313,7 +399,7 @@ export function CustomisationView({
             <button
               type="submit"
               disabled={submitting}
-              className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-[#0284C7] text-white text-sm font-semibold hover:bg-[#0369A1] disabled:opacity-60 transition-colors cursor-pointer"
+              className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl accent-bg text-white text-sm font-semibold disabled:opacity-60 transition-colors cursor-pointer"
             >
               {submitting ? (
                 <>
@@ -339,15 +425,14 @@ export function CustomisationView({
           </div>
         </form>
 
-        {/* Saved Requests */}
-        <div className="lg:col-span-5 bg-white border border-[#E2E8F0] rounded-2xl p-6 space-y-4">
+        <div className="lg:col-span-5 bg-white/95 border border-[#E2E8F0] rounded-2xl p-6 space-y-4 shadow-sm">
           <h3 className="font-display text-lg font-semibold text-[#0F172A]">
-            Your custom requests
+            Your IoT requests
           </h3>
           {savedRequests.length === 0 ? (
             <p className="text-sm text-[#64748B] leading-relaxed">
-              Once you prepare a brief on the left, it appears here alongside a direct mail link to{' '}
-              <span className="font-mono text-xs text-[#0F172A]">{OWNER_EMAIL}</span>.
+              Pick any service above (like 3D STL files, wiring, firmware, or songs) and send your brief directly to{' '}
+              <span className="font-mono text-xs text-[#0F172A] break-all">{OWNER_EMAIL}</span>.
             </p>
           ) : (
             <div className="space-y-3">
@@ -360,7 +445,7 @@ export function CustomisationView({
                     <p className="text-sm font-semibold text-[#0F172A] truncate">
                       {req.title}
                     </p>
-                    <span className="text-[11px] font-medium text-[#0284C7] shrink-0">
+                    <span className="text-[11px] font-medium accent-text shrink-0">
                       {req.status}
                     </span>
                   </div>

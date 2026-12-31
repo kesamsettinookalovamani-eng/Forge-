@@ -139,8 +139,8 @@ export function AuthModal({
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Could not verify Google sign-in.');
       onAuthenticated(data.token, data.user);
-      setVerifiedMethod('google');
-      setStep('success');
+      // Direct sign-in: no verification code or intermediate confirmation screen
+      onClose();
     } catch (err) {
       const code = (err as { code?: string })?.code;
       if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') {
@@ -169,7 +169,7 @@ export function AuthModal({
       <div className="relative z-10 w-full max-w-md bg-white border border-[#E2E8F0] rounded-3xl shadow-2xl overflow-hidden animate-pop-in">
         <div className="flex items-center justify-between px-6 py-4 border-b border-[#F1F5F9]">
           <div className="flex items-center gap-2">
-            <ShieldCheck className="w-5 h-5 text-[#0284C7]" />
+            <ShieldCheck className="w-5 h-5 accent-text" />
             <h2 className="font-display text-lg font-semibold text-[#0F172A]">
               {currentUser ? 'Verify contact method' : 'Sign in to forge'}
             </h2>
@@ -187,11 +187,16 @@ export function AuthModal({
         <div className="p-6">
           {step === 'input' && (
             <div className="space-y-4">
-              <GoogleSignInButton
-                onClick={handleGoogleSignIn}
-                loading={googleLoading}
-                disabled={loading}
-              />
+              <div className="space-y-2">
+                <GoogleSignInButton
+                  onClick={handleGoogleSignIn}
+                  loading={googleLoading}
+                  disabled={loading}
+                />
+                <p className="text-[11px] text-center text-[#64748B]">
+                  Select your Google account and confirm to sign in directly — no verification code needed.
+                </p>
+              </div>
 
               <div className="relative flex items-center py-0.5">
                 <div className="flex-1 border-t border-[#E2E8F0]" />
@@ -289,7 +294,7 @@ export function AuthModal({
                 <button
                   type="submit"
                   disabled={loading || googleLoading}
-                  className="w-full py-3 rounded-xl bg-[#0284C7] text-white text-sm font-semibold hover:bg-[#0369A1] disabled:opacity-60 transition-colors cursor-pointer"
+                  className="w-full py-3 rounded-xl accent-bg text-white text-sm font-semibold disabled:opacity-60 transition-colors cursor-pointer"
                 >
                   {loading ? 'Sending live code…' : `Send ${method} verification code`}
                 </button>
@@ -344,7 +349,7 @@ export function AuthModal({
               <button
                 type="submit"
                 disabled={loading || otp.length !== 6}
-                className="w-full py-3 rounded-xl bg-[#0284C7] text-white text-sm font-semibold hover:bg-[#0369A1] disabled:opacity-60 transition-colors cursor-pointer"
+                className="w-full py-3 rounded-xl accent-bg text-white text-sm font-semibold disabled:opacity-60 transition-colors cursor-pointer"
               >
                 {loading ? 'Verifying…' : 'Verify & continue'}
               </button>

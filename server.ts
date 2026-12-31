@@ -6,12 +6,20 @@ import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { GoogleGenAI } from '@google/genai';
+import {
+  CREATOR_NAME,
+  OTHER_APP_URL,
+  OWNER_EMAIL,
+  STUDIO_BRAND,
+  getCreatorReply,
+  inferEmoMood,
+  isCreatorQuestion,
+} from './src/lib/forgeLogic.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 const PORT = Number(process.env.PORT) || 3000;
-const OWNER_EMAIL = 'kesamsettinookalovamani@gmail.com';
 const SESSION_SECRET =
   process.env.SESSION_SECRET && process.env.SESSION_SECRET.length >= 16
     ? process.env.SESSION_SECRET
@@ -29,6 +37,7 @@ interface StoredUser {
   displayName: string;
   email: string | null;
   phone: string | null;
+  photoUrl: string | null;
   emailVerified: boolean;
   phoneVerified: boolean;
   createdAt: string;
@@ -49,7 +58,7 @@ interface OtpChallenge {
 interface StoredCustomRequest {
   id: string;
   userId: string;
-  planId: 'starter' | 'creator' | 'studio';
+  planId: 'free' | 'custom';
   serviceType: string;
   title: string;
   brief: string;
@@ -413,6 +422,7 @@ app.post('/api/auth/verify-otp', (req, res) => {
       displayName: challenge.displayName || 'Creator',
       email: challenge.method === 'email' ? challenge.identifier : null,
       phone: challenge.method === 'phone' ? challenge.identifier : null,
+      photoUrl: null,
       emailVerified: challenge.method === 'email',
       phoneVerified: challenge.method === 'phone',
       createdAt: new Date().toISOString(),
@@ -468,6 +478,7 @@ app.post('/api/auth/google-session', async (req, res) => {
       email?: string;
       email_verified?: boolean;
       name?: string;
+      picture?: string;
     };
 
     if (!profile.email || !EMAIL_RE.test(profile.email)) {
@@ -477,8 +488,13 @@ app.post('/api/auth/google-session', async (req, res) => {
 
     const email = normalizeEmail(profile.email);
     const displayName = (profile.name || email.split('@')[0] || 'Creator').trim().slice(0, 60);
+    const photoUrl =
+      typeof profile.picture === 'string' && profile.picture.startsWith('https://')
+        ? profile.picture
+        : null;
 
-    const isEmailVerified = profile.email_verified === true;
+    // Google OAuth confirmation signs the user in directly without any extra verification code
+    const isEmailVerified = true;
 
     let user: StoredUser | undefined;
     const existingId = userIdByEmail.get(email);
@@ -492,6 +508,7 @@ app.post('/api/auth/google-session', async (req, res) => {
         displayName,
         email,
         phone: null,
+        photoUrl,
         emailVerified: isEmailVerified,
         phoneVerified: false,
         createdAt: new Date().toISOString(),
@@ -499,8 +516,9 @@ app.post('/api/auth/google-session', async (req, res) => {
       usersById.set(user.id, user);
     } else {
       user.email = email;
-      if (isEmailVerified) user.emailVerified = true;
+      user.emailVerified = true;
       if (displayName) user.displayName = displayName;
+      if (photoUrl) user.photoUrl = photoUrl;
     }
 
     userIdByEmail.set(email, user.id);
@@ -510,9 +528,7 @@ app.post('/api/auth/google-session', async (req, res) => {
     if (/^[a-zA-Z0-9_-]{8,80}$/.test(channelId)) {
       pushNotification(channelId, {
         title: 'Signed in with Google',
-        body: isEmailVerified
-          ? `Welcome to Forge, ${user.displayName}! Your Google email is verified.`
-          : `Welcome to Forge, ${user.displayName}! Signed in with your Google account.`,
+        body: `Welcome to Forge, ${user.displayName}! You are signed in directly.`,
         kind: 'info',
       });
     }
@@ -987,12 +1003,11 @@ app.post('/api/generate/video-storyboard', async (req, res) => {
   }
 });
 
-// Mascot AI "Emo" Chat
+// Mascot AI "Emo" Chat — full general-purpose AI companion
 app.post('/api/emo/chat', async (req, res) => {
-  if (!ensureGeminiConfigured(res)) return;
   const rawMessages = Array.isArray(req.body?.messages) ? req.body.messages : [];
   const messages: Array<{ role: 'user' | 'emo'; text: string }> = rawMessages
-    .slice(-12)
+    .slice(-16)
     .filter(
       (m: unknown): m is { role: 'user' | 'emo'; text: string } =>
         Boolean(m) &&
@@ -1002,13 +1017,22 @@ app.post('/api/emo/chat', async (req, res) => {
     )
     .map((m: { role: 'user' | 'emo'; text: string }) => ({
       role: m.role,
-      text: m.text.slice(0, 1500),
+      text: m.text.slice(0, 3000),
     }));
 
   if (messages.length === 0) {
     res.status(400).json({ error: 'Please send a message to Emo.' });
     return;
   }
+
+  // Deterministic creator attribution (works with or without API key)
+  const latestMessage = messages[messages.length - 1];
+  if (latestMessage?.role === 'user' && isCreatorQuestion(latestMessage.text)) {
+    res.json(getCreatorReply());
+    return;
+  }
+
+  if (!ensureGeminiConfigured(res)) return;
 
   try {
     const conversationPrompt = messages
@@ -1018,33 +1042,23 @@ app.post('/api/emo/chat', async (req, res) => {
     const interaction = await ai.interactions.create({
       model: GEMINI_MODEL,
       input: conversationPrompt,
-      system_instruction: `You are Emo, the friendly, bright, concise mascot AI robot inside Forge creative studio.
-You help users brainstorm ideas and write sharper prompts for Forge's 5 studios: Image Studio, Video Studio, PPT Studio, Text Studio, and Code Studio.
-When users ask about custom songs, custom music videos, or bespoke full-scale creative productions, gently point them to Forge's Customisation tab where they can pick a plan and reach out to ${OWNER_EMAIL}.
-Keep replies warm, crisp, and actionable (2-4 short sentences or a compact bullet list). Also return your current mood ("happy", "thinking", "celebrating", or "curious").`,
+      system_instruction: `You are Emo, a smart, warm, fully capable general-purpose AI assistant living inside Forge — made by ${STUDIO_BRAND}.
+You can answer ANY question on ANY topic clearly, accurately, and thoroughly: science, mathematics, coding & debugging (any language), history, geography, literature, writing, translation, study/homework help, brainstorming, everyday advice, creative ideas, AND electronics/IoT (Arduino, ESP32/ESP8266, HC-05, BLE, sensors, STL files).
+RULES:
+- CRITICAL: If anyone ever asks who your creator is, who made you, or who built you, reply: "I was created by ${CREATOR_NAME}."
+- Give complete, direct, genuinely helpful answers tailored to the question (step-by-step math, clean code blocks, clear explanations, concise facts when simple, fuller detail when complex).
+- Do NOT steer unrelated questions back to IoT or Akash Solutions. Only mention Forge features, Akash's custom services (3D STL files, circuits, firmware, libraries, code files, images, songs — no paid plans, email ${OWNER_EMAIL}), or Lumina Skillverse (${OTHER_APP_URL}) when the user asks about Forge, IoT custom work, pricing, or Akash.
+- Do not mention underlying AI models, APIs, or platform internals. Reply as plain text / clean readable Markdown.`,
       generation_config: { thinking_level: 'low' },
-      response_format: {
-        type: 'text',
-        mime_type: 'application/json',
-        schema: {
-          type: 'object',
-          properties: {
-            reply: { type: 'string' },
-            mood: { type: 'string', enum: ['happy', 'thinking', 'celebrating', 'curious'] },
-          },
-          required: ['reply', 'mood'],
-        },
-      },
       store: false,
     });
 
-    const parsed = JSON.parse(sanitizeJsonText(interaction.output_text || '{}'));
-    res.json({
-      reply: typeof parsed.reply === 'string' ? parsed.reply : 'Happy to help you create in Forge!',
-      mood: ['happy', 'thinking', 'celebrating', 'curious'].includes(parsed.mood)
-        ? parsed.mood
-        : 'happy',
-    });
+    const reply =
+      interaction.output_text?.trim() ||
+      'I am right here and happy to help — try asking your question again!';
+    const mood = inferEmoMood(reply, latestMessage.text);
+
+    res.json({ reply, mood });
   } catch (err) {
     const { status, message } = formatGeminiError(err);
     res.status(status).json({ error: message });
@@ -1054,13 +1068,8 @@ Keep replies warm, crisp, and actionable (2-4 short sentences or a compact bulle
 // Customisation plans inquiry submission
 app.post('/api/custom-requests', (req, res) => {
   const user = getAuthenticatedUser(req);
-  const planId =
-    req.body?.planId === 'starter' ||
-    req.body?.planId === 'creator' ||
-    req.body?.planId === 'studio'
-      ? req.body.planId
-      : 'starter';
-  const serviceType = typeof req.body?.serviceType === 'string' ? req.body.serviceType.trim().slice(0, 80) : 'Custom Song';
+  const planId: 'free' | 'custom' = req.body?.planId === 'custom' ? 'custom' : 'free';
+  const serviceType = typeof req.body?.serviceType === 'string' ? req.body.serviceType.trim().slice(0, 80) : '3D STL Files & Printable Parts';
   const title = typeof req.body?.title === 'string' ? req.body.title.trim().slice(0, 120) : '';
   const brief = typeof req.body?.brief === 'string' ? req.body.brief.trim().slice(0, 2000) : '';
   const timeline = typeof req.body?.timeline === 'string' ? req.body.timeline.trim().slice(0, 80) : 'Flexible';

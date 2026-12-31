@@ -83,8 +83,11 @@ export function SplashAndLoader({ onComplete }: SplashAndLoaderProps) {
             <h1 className="font-display text-5xl sm:text-6xl font-bold tracking-tight text-white drop-shadow-[0_4px_20px_rgba(0,0,0,0.5)]">
               forge
             </h1>
-            <p className="mt-3 text-base text-white/90 drop-shadow-[0_2px_10px_rgba(0,0,0,0.45)]">
-              Wireless command panels for Arduino &amp; ESP projects.
+            <p className="mt-2 text-xs font-medium tracking-wide text-sky-100/90 drop-shadow-[0_1px_6px_rgba(0,0,0,0.45)]">
+              made by Akash Solutions
+            </p>
+            <p className="mt-2.5 text-base text-white/90 drop-shadow-[0_2px_10px_rgba(0,0,0,0.45)]">
+              Wireless command panels for Arduino &amp; ESP IoT projects.
             </p>
           </div>
         ) : (
@@ -99,6 +102,9 @@ export function SplashAndLoader({ onComplete }: SplashAndLoaderProps) {
             <h2 className="font-display text-3xl font-bold tracking-tight text-white">
               forge
             </h2>
+            <p className="mt-1 text-xs font-medium text-sky-100/80">
+              made by Akash Solutions
+            </p>
             <p className="mt-2 text-sm text-sky-100 min-h-[20px]">
               {LOADING_STAGES[stageIndex]}
             </p>
@@ -106,13 +112,16 @@ export function SplashAndLoader({ onComplete }: SplashAndLoaderProps) {
             <div className="mt-6 w-full max-w-xs">
               <div className="h-2.5 w-full rounded-full bg-white/20 overflow-hidden border border-white/30">
                 <div
-                  className="h-full rounded-full bg-gradient-to-r from-[#38BDF8] via-[#0EA5E9] to-[#2DD4BF] transition-all duration-150 animate-shimmer"
-                  style={{ width: `${progress}%` }}
+                  className="h-full rounded-full transition-all duration-150 animate-shimmer"
+                  style={{
+                    width: `${progress}%`,
+                    backgroundImage: 'linear-gradient(90deg, var(--accent-bright), var(--accent))',
+                  }}
                 />
               </div>
               <div className="mt-2.5 flex items-center justify-between text-xs text-sky-100/90 tabular-nums">
                 <span>Loading workspace</span>
-                <span className="font-mono font-medium text-[#7DD3FC]">{progress}%</span>
+                <span className="font-mono font-medium accent-bright-text">{progress}%</span>
               </div>
             </div>
           </div>

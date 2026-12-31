@@ -9,7 +9,7 @@ export type ConnectionMode = 'sim' | 'serial' | 'bt-ble' | 'wifi-ws' | 'wifi-htt
 
 export type LineEnding = 'none' | 'lf' | 'crlf' | 'cr';
 
-export type WidgetKind = 'button' | 'toggle' | 'dpad' | 'slider';
+export type WidgetKind = 'button' | 'toggle' | 'dpad' | 'slider' | 'hold' | 'stop';
 
 export type WidgetColor = 'sky' | 'teal' | 'emerald' | 'amber' | 'rose' | 'indigo' | 'slate';
 
@@ -19,7 +19,9 @@ export interface ControlWidget {
   label: string;
   color: WidgetColor;
   span: 1 | 2;
-  // For 'button'
+  x?: number;
+  y?: number;
+  // For 'button', 'hold', 'stop'
   pressMessage?: string;
   releaseMessage?: string;
   // For 'toggle'
@@ -80,11 +82,14 @@ export type EmoExpression =
   | 'angry'
   | 'excited';
 
+export type { RealmId, AccentThemeId } from '../lib/forgeLogic';
+
 export interface AuthUser {
   id: string;
   displayName: string;
   email: string | null;
   phone: string | null;
+  photoUrl?: string | null;
   emailVerified: boolean;
   phoneVerified: boolean;
   createdAt: string;
@@ -178,20 +183,20 @@ export interface CreationRecord {
   durationSec?: number;
 }
 
-export interface CustomPlan {
-  id: 'starter' | 'creator' | 'studio';
-  name: string;
-  audience: string;
-  priceLabel: string;
-  turnaround: string;
+export type CustomPlanId = 'free' | 'custom';
+
+export interface CustomServiceOffering {
+  id: string;
+  title: string;
+  category: string;
+  desc: string;
   deliverables: string[];
-  revisions: string;
-  idealFor: string;
+  serviceOption: string;
 }
 
 export interface CustomRequestRecord {
   id: string;
-  planId: 'starter' | 'creator' | 'studio';
+  planId?: CustomPlanId;
   serviceType: string;
   title: string;
   brief: string;

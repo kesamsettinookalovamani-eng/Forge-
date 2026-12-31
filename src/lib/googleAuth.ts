@@ -20,6 +20,7 @@ const provider = new GoogleAuthProvider();
 for (const scope of GOOGLE_SCOPES) {
   provider.addScope(scope);
 }
+provider.setCustomParameters({ prompt: 'select_account' });
 
 // Strict in-memory access token cache (never written to localStorage/sessionStorage)
 let isSigningIn = false;
